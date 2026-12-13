@@ -42,6 +42,7 @@ button:active:not(:disabled){transform:translateY(4px);box-shadow:0 2px 0 rgba(0
 pre{margin:12px 0 0;padding:12px;border-radius:10px;background:#0d1320;color:#b9f3ef;font:12.5px/1.5 var(--mono);white-space:pre-wrap;min-height:44px}
 details{color:var(--mu);font-size:14px;margin-top:4px}summary{cursor:pointer;font-weight:600;color:var(--ink)}details ol{padding-left:20px;margin:8px 0}
 @media(max-width:420px){.hero{grid-template-columns:1fr 108px}.scene{--s:60px;height:112px}}
+select{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--ln);background:var(--sf2);color:var(--ink);font:16px var(--body)}select:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
 </style></head><body><div class="wrap">
 <header class="hero"><div><h1>Turn any 3D model into a Minecraft statue block</h1><p>Drop in a .glb and get a Bedrock add-on: a placeable item, your full 3D mesh and tight collision. It all runs on your device.</p></div>
 <div class="scene" aria-hidden="true"><div class="cube"><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="shadow"></div></div></header>
@@ -52,6 +53,7 @@ details{color:var(--mu);font-size:14px;margin-top:4px}summary{cursor:pointer;fon
 <label class="l" for="sz">Sizes in blocks tall<span>Pick up to 6. Each size becomes its own item.</span></label>
 <div class="chips"><button type="button" class="chip">5</button><button type="button" class="chip">10</button><button type="button" class="chip">20</button><button type="button" class="chip">30</button><button type="button" class="chip">50</button><button type="button" class="chip">80</button></div>
 <input id="sz" value="10,20,30">
+<label class="l" for="cm">Collision style<span>Statue keeps every gap closed. Room or map keeps walls and floors thin and clean.</span></label><select id="cm"><option value="s">Statue (no gaps)</option><option value="r">Room or map (smoother)</option></select>
 <label class="l" for="tm">Rig pose<span>Rigged model? Leave empty for the pose saved in the file, or type 0 for the first animation frame.</span></label><input id="tm" placeholder="empty"></section>
 <section class="card"><h2><span class="n">3</span>Build it</h2>
 <button id="go">Build add-on</button><div class="bar"><i></i></div><pre id="log">Ready when you are.</pre><button id="sv" hidden>Save add-on</button></section>
@@ -67,7 +69,7 @@ try{await d.save({filename:OUT.n+'.mcaddon',data:OUT.b});L('Saved.')}catch(e){if
 async function build(){
 const file=$('f').files[0];if(!file)throw Error('Choose a .glb first');
 const name=$('nm').value.trim().toLowerCase().replace(/[^a-z0-9_]/g,'_')||'statue',Name=name[0].toUpperCase()+name.slice(1);
-const sizes=[...new Set($('sz').value.split(',').map(Number).filter(n=>n>=1&&n<=120))].slice(0,6);if(!sizes.length)throw Error('Enter at least one size');
+const sizes=[...new Set($('sz').value.split(',').map(Number).filter(n=>n>=1&&n<=($('cm').value==='r'?250:120)))].slice(0,6);if(!sizes.length)throw Error('Enter at least one size');
 const buf=await file.arrayBuffer(),dv=new DataView(buf);if(dv.getUint32(0,true)!==0x46546C67)throw Error('Not a .glb file');
 let J,B,o=12;while(o<buf.byteLength){const l=dv.getUint32(o,true),t=dv.getUint32(o+4,true),d=buf.slice(o+8,o+8+l);if(t===0x4E4F534A)J=JSON.parse(new TextDecoder().decode(d));else if(t===0x004E4942)B=d;o+=8+l}
 const rd=i=>{const r=rd0(i),a=J.accessors[i];return a.normalized&&!(r instanceof Float32Array)?Float32Array.from(r,x=>x/(r instanceof Uint8Array?255:r instanceof Uint16Array?65535:1)):r},rd0=i=>{const a=J.accessors[i],v=J.bufferViews[a.bufferView],n={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16}[a.type],T={5121:Uint8Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array}[a.componentType],e=T.BYTES_PER_ELEMENT,off=(v.byteOffset||0)+(a.byteOffset||0),st=v.byteStride;
@@ -118,14 +120,15 @@ for(let q=0;q<tr.length;q+=3){const f=[];for(let k=0;k<3;k++){const v=tr[q+k];if
 bones.push({name:'part'+bones.length,pivot:[0,0,0],poly_mesh:{normalized_uvs:true,positions:ps,normals:ns,uvs:us,polys:pl}})}
 const geo={format_version:'1.12.0','minecraft:geometry':[{description:{identifier:'geometry.'+name,texture_width:W,texture_height:H,visible_bounds_width:160,visible_bounds_height:160,visible_bounds_offset:[0,45,0]},bones}]};
 L('Building collision boxes…');await tick();
-const CELLS={},code=v=>((((v[0]*5+v[1])*5+v[2])*5+v[3])*5+v[4])*5+v[5];
-for(const n of sizes){const s=n/hgt,bx=new Map(),add=(X,Y,Z)=>{Y=Math.max(0,Y);const dx=Math.floor(X+.5),dy=Math.floor(Y),dz=Math.floor(Z+.5),k=((dx+512)*1024+dy+512)*1024+dz+512;let b=bx.get(k);if(!b){b=[9,0,9,0,9,0];bx.set(k,b)}
-const qx=Math.min(3,Math.floor((X+.5-dx)*4)),qy=Math.min(3,Math.floor((Y-dy)*4)),qz=Math.min(3,Math.floor((Z+.5-dz)*4));b[0]=Math.min(b[0],qx);b[1]=Math.max(b[1],qx+1);b[2]=Math.min(b[2],qy);b[3]=Math.max(b[3],qy+1);b[4]=Math.min(b[4],qz);b[5]=Math.max(b[5],qz+1)};
-for(let t=0;t<nt;t++){const a=I[t*3]*3,b=I[t*3+1]*3,c=I[t*3+2]*3,e1=[0,1,2].map(k=>(P[b+k]-P[a+k])*s),e2=[0,1,2].map(k=>(P[c+k]-P[a+k])*s),cr=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]],ar=Math.hypot(...cr)/2,ln=Math.max(Math.hypot(...e1),Math.hypot(...e2),Math.hypot(e1[0]-e2[0],e1[1]-e2[1],e1[2]-e2[2])),m=Math.min(2000,Math.ceil(ar*64+ln*8)+3);
-for(const v of[a,b,c])add(P[v]*s,P[v+1]*s,P[v+2]*s);
-for(let j=0;j<m;j++){let r1=Math.random(),r2=Math.random();if(r1+r2>1){r1=1-r1;r2=1-r2}add(P[a]*s+r1*e1[0]+r2*e2[0],P[a+1]*s+r1*e1[1]+r2*e2[1],P[a+2]*s+r1*e1[2]+r2*e2[2])}}
-if(!bx.has(((512)*1024+512)*1024+512))bx.set(((512)*1024+512)*1024+512,[0,4,0,4,0,4]);
-CELLS[n]=[...bx].map(([k,b])=>[Math.floor(k/1048576)-512,Math.floor(k/1024)%1024-512,k%1024-512,code(b)]);L('Size '+n+': '+CELLS[n].length+' collision blocks')}
+const CELLS={},code=v=>((((v[0]*5+v[1])*5+v[2])*5+v[3])*5+v[4])*5+v[5],room=$('cm').value==='r';
+for(const n of sizes){if(n>120)L('Size '+n+' is big: place it where nearby chunks are loaded.');const s=n/hgt,bx=new Map(),add=(X,Y,Z,c)=>{Y=Math.max(0,Y);const dx=Math.floor(X+.5),dy=Math.floor(Y),dz=Math.floor(Z+.5),k=((dx+512)*1024+dy+512)*1024+dz+512;let b=bx.get(k);if(!b){b=[0,0,0,9,0,9,0,9,0,9,0,9,0,9,0,9,0,9,0];bx.set(k,b)}
+const q=[Math.min(3,Math.floor((X+.5-dx)*4)),Math.min(3,Math.floor((Y-dy)*4)),Math.min(3,Math.floor((Z+.5-dz)*4))],o=3+6*c;b[c]++;for(let i=0;i<3;i++){b[o+i*2]=Math.min(b[o+i*2],q[i]);b[o+i*2+1]=Math.max(b[o+i*2+1],q[i]+1)}};
+for(let t=0;t<nt;t++){const a=I[t*3]*3,b=I[t*3+1]*3,c=I[t*3+2]*3,e1=[0,1,2].map(k=>(P[b+k]-P[a+k])*s),e2=[0,1,2].map(k=>(P[c+k]-P[a+k])*s),cr=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]],ar=Math.hypot(...cr)/2,ln=Math.max(Math.hypot(...e1),Math.hypot(...e2),Math.hypot(e1[0]-e2[0],e1[1]-e2[1],e1[2]-e2[2])),m=Math.min(3e5,Math.ceil(ar*64+ln*8)+3),ab=cr.map(Math.abs),cl=ab[0]>=ab[1]&&ab[0]>=ab[2]?0:ab[1]>=ab[2]?1:2;
+for(const v of[a,b,c])add(P[v]*s,P[v+1]*s,P[v+2]*s,cl);
+for(let j=0;j<m;j++){let r1=Math.random(),r2=Math.random();if(r1+r2>1){r1=1-r1;r2=1-r2}add(P[a]*s+r1*e1[0]+r2*e2[0],P[a+1]*s+r1*e1[1]+r2*e2[1],P[a+2]*s+r1*e1[2]+r2*e2[2],cl)}}
+CELLS[n]=[...bx].map(([k,b])=>{const tot=b[0]+b[1]+b[2],pr=b[0]>=b[1]&&b[0]>=b[2]?0:b[1]>=b[2]?1:2,u=[9,0,9,0,9,0];for(let c=0;c<3;c++){if(!b[c]||(room&&c!==pr&&b[c]<.22*tot))continue;const o=3+6*c;for(let i=0;i<3;i++){u[i*2]=Math.min(u[i*2],b[o+i*2]);u[i*2+1]=Math.max(u[i*2+1],b[o+i*2+1])}}return[Math.floor(k/1048576)-512,Math.floor(k/1024)%1024-512,k%1024-512,code(u)]});
+if(!CELLS[n].some(c=>!c[0]&&!c[1]&&!c[2]))CELLS[n].push([0,0,0,code([0,4,0,4,0,4])]);
+L('Size '+n+': '+CELLS[n].length+' collision blocks')}
 // icon (front view)
 const ic=document.createElement('canvas');ic.width=ic.height=128;const g=ic.getContext('2d'),sc=120/hgt,ord=[...Array(nt).keys()].sort((x,y)=>(P[I[y*3]*3+2]+P[I[y*3+1]*3+2]+P[I[y*3+2]*3+2])-(P[I[x*3]*3+2]+P[I[x*3+1]*3+2]+P[I[x*3+2]*3+2]));
 for(const t of ord){const i0=I[t*3],i1=I[t*3+1],i2=I[t*3+2],u=(U[i0*2]+U[i1*2]+U[i2*2])/3,v=(U[i0*2+1]+U[i1*2+1]+U[i2*2+1])/3,q=(Math.min(H-1,Math.floor(v*H))*W+Math.min(W-1,Math.floor(u*W)))*4;
@@ -165,8 +168,11 @@ world.afterEvents.playerPlaceBlock.subscribe(({block,player,dimension})=>{
   const s={x:block.x,y:block.y,z:block.z,d:((Math.round(yaw/90)%4)+4)%4,dim:dimension.id,n,skip:[]};
   const id=KEY+s.x+","+s.y+","+s.z+","+s.dim;
   system.runJob((function*(){
+    let dead=false;
     for(let i=0;i<C.length;i++){
-      const c=C[i],o=!c[0]&&!c[1]&&!c[2],b=get(dimension,at(s,c));
+      const c=C[i],o=!c[0]&&!c[1]&&!c[2];let b=get(dimension,at(s,c));
+      for(let r=0;!b&&!dead&&r<40;r++){yield;b=get(dimension,at(s,c));}
+      dead=!b;
       if(b&&(b.isAir||o))b.setPermutation(perm(c,s.d));else s.skip.push(i);
       if(i%100===99)yield;
     }
